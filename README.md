@@ -165,7 +165,7 @@ BEAM3_MODE=1 ./scripts/run_parallel.sh 12 20 runs/beam3
 python3 scripts/make_figures.py runs/beam3 -o figures
 ```
 
-This example is the beam_3 setup, where the protons go straight through both detectors. It takes about 15 minutes on 12 cores. Job number i writes `neutron_events_i.csv` and the other files with the same number, and `make_figures.py` reads all of them.
+This example is the beam_3 setup, where the protons go straight through both detectors. It takes about 8 minutes on 12 cores. Job number i writes `neutron_events_i.csv` and the other files with the same number, and `make_figures.py` reads all of them.
 
 `make_figures.py` uses the events with both detectors selected. With the target and the magnet in place they are rare, and in a `FAST_MODE` run there are none, because the reconstruction is not filled.
 
