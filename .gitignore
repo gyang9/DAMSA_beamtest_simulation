@@ -1,0 +1,5 @@
+build/
+runs/
+figures/
+__pycache__/
+.DS_Store

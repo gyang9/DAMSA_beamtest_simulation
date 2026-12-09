@@ -1,0 +1,12 @@
+# 1 GeV protons on the target.
+# The seeds are set before the initialization, as in scripts/run_parallel.sh.
+
+/run/verbose 0
+/random/setSeeds 12345 67890
+/run/initialize
+
+/gun/particle proton
+/gun/energy 1.0 GeV
+
+/run/printProgress 10
+/run/beamOn 100

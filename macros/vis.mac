@@ -1,0 +1,15 @@
+# Geometry display. This macro is run when beamlineSim is started without
+# argument. Type /run/beamOn 5 in the session to see a few protons.
+
+/run/initialize
+
+/vis/open OGL 1200x800
+/vis/drawVolume
+/vis/scene/add/axes 0 0 0 500 mm
+/vis/viewer/set/viewpointThetaPhi 60 30
+/vis/viewer/set/upVector 1 0 0
+/vis/viewer/zoom 0.3
+
+/vis/scene/add/trajectories smooth
+/vis/modeling/trajectories/create/drawByCharge
+/vis/scene/endOfEventAction accumulate

@@ -1,0 +1,7 @@
+# Photon library of the liquid detector, to be run with LIBRARY_MODE=LQ.
+# The number of events is 21^3 grid points times 5000 photons per point.
+# With another LIBRARY_PHOTONS the number has to be changed.
+
+/run/verbose 0
+/run/initialize
+/run/beamOn 46305000

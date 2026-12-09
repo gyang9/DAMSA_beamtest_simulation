@@ -1,0 +1,8 @@
+# Overlap test of the whole geometry
+
+/run/initialize
+/geometry/test/tolerance 0.001 mm
+/geometry/test/resolution 10000
+/geometry/test/recursion_start 0
+/geometry/test/recursion_depth 5
+/geometry/test/run
