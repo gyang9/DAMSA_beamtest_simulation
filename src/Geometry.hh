@@ -57,15 +57,21 @@ constexpr G4double kStubHalfLen = 0.75 * mm;   // fiber piece outside the wall
 constexpr G4double kSiPMRadius  = 0.65 * mm;
 constexpr G4double kSiPMHalfT   = 0.25 * mm;
 
-// Emission points of the photon library, in the local frame of the detector.
-// The same grid is used along x, y and z.
+// Emission points of the photon library. The same grid is used along x, y
+// and z. The grid is centered at `origin` in the frame of the detector, and
+// min and step are counted from there.
 struct LibraryGrid {
+    G4double origin;
     G4double min;
     G4double step;
     G4int n;
 };
-constexpr LibraryGrid kLibraryGridLQ = {-40.0 * mm, 4.0 * mm, 21};
-constexpr LibraryGrid kLibraryGridP1 = { -4.0 * mm, 2.0 * mm,  5};
+// the whole liquid
+constexpr LibraryGrid kLibraryGridLQ = {0., -40.0 * mm, 4.0 * mm, 21};
+// One cube, the one with the cell number 4 in x, y and z. Its center is half
+// a cell away from the center of the detector. The grid coordinates are then
+// the coordinates inside a cube.
+constexpr LibraryGrid kLibraryGridP1 = {0.5 * kCellPitch, -4.0 * mm, 2.0 * mm, 5};
 
 }
 

@@ -1,12 +1,11 @@
 #include "BeamlineField.hh"
-#include "G4SystemOfUnits.hh"
 #include <cmath>
 
 BeamlineField::BeamlineField(G4double zCenter, G4double halfLength,
                              G4double boreRadius, G4double peakField)
     : fZCenter(zCenter), fHalfLength(halfLength),
       fBoreRadius(boreRadius), fPeakField(peakField),
-      fEdgeField(0.2 * tesla)
+      fEdgeField(0.5 * peakField)
 {}
 
 void BeamlineField::GetFieldValue(const G4double point[4],

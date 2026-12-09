@@ -24,7 +24,7 @@ The simulation follows the particles through the beamline and writes the energy 
 
 Everything is in air. The world is 1 x 1 x 13 m.
 
-The field of the magnet is along x and exists only inside the bore. It is 0.4 T at the center of the magnet and falls linearly to 0.2 T at the two ends. A positive particle is bent towards +y. A 1 GeV proton is bent by about 21 mrad, which is 4.8 cm at the paddle detector and 10.5 cm at the liquid detector. The detectors cover y from -3.7 to 7.7 cm, so the proton beam still goes through the paddle detector, away from its center, and passes next to the liquid detector. In a `FAST_MODE` run of 50000 protons 87 % of them leave energy in the paddle detector and 4 % in the liquid detector. With the field off it is 86 % and 69 %.
+The field of the magnet is along x and exists only inside the bore. It is 0.4 T at the center of the magnet and falls linearly to half of this at the two ends. A positive particle is bent towards +y. A 1 GeV proton is bent by about 21 mrad, which is 4.8 cm at the paddle detector and 10.5 cm at the liquid detector. The detectors cover y from -3.7 to 7.7 cm, so the proton beam still goes through the paddle detector, away from its center, and passes next to the liquid detector. In a `FAST_MODE` run of 50000 protons 86 % of them leave energy in the paddle detector and 4 % in the liquid detector. With the field off it is 87 % and 70 %.
 
 Both detectors are shifted by 2 cm in +y and turned by 45 degrees around the x axis. A particle along the beam axis therefore enters through an edge of the cube and not through a face. The distance between the two detectors is 106 inch (2.69 m). It is the flight path for the time of flight.
 
@@ -64,9 +64,23 @@ The three fibers of a cell do not cross. Each one is 1.5 mm away from the center
 
 The active part is made of 512 polystyrene scintillator cubes of 9.7 mm in a polycarbonate box with walls of 1/4 inch. Every cube has three holes of 1.3 mm diameter for the fibers. This is the design of the SuperFGD.
 
-The cubes are covered with a white layer of TiO2. It keeps the light in the cube where it was produced, until it ends in one of the three fibers or is absorbed. A fiber with a signal therefore tells in which row of cubes the particle was.
+The six faces of a cube are covered with a white layer of TiO2. It keeps the light in the cube where it was produced, until it ends in one of the three fibers or is absorbed. A fiber with a signal therefore tells in which row of cubes the particle was.
 
-In the simulation the layer is not a volume. It is an optical surface on the cube that absorbs 10 % of the photons arriving at it. The other photons are reflected or leave the cube as at a rough surface between polystyrene and air. The cubes of the simulation are therefore not as well separated as real ones. For 1 GeV protons going through the detector 65 % of the detected photons are in the fibers on the track, 27 % in the fibers next to them and 8 % further away.
+In the simulation the layer is not a volume. It is an optical surface between a cube and the air around the cubes. A photon arriving there is reflected in a random direction (Lambert's law) with a probability of 0.90, and absorbed otherwise. Nothing goes through the layer. The walls of the fiber holes have no layer, there the light leaves the cube as at any surface between polystyrene and air and reaches the fiber. The only way from one cube to the next is along a fiber hole.
+
+The reflectivity is set with `P1_REFLECTIVITY`. It decides how much light is seen:
+
+| reflectivity | detected photons per 10000 scintillation photons, in each fiber | detected light in the two fibers of the cube |
+|---|---|---|
+| 0.90 | 7.2 | 99.5 % |
+| 0.95 | 11.9 | 99.1 % |
+| 0.98 | 19.0 | 98.5 % |
+
+These numbers are for light produced in the cube number 4 of a row, with a statistical error of 1 to 2 %. The value of 0.90 is not a measurement of our cubes.
+
+The light of a cube also depends on its distance to the SiPM, because the fiber absorbs a part of its own green light. In the simulation a cube gives about 5 % less light than the cube next to it on the side of the SiPM. This is an attenuation length of about 20 cm, and a factor of 0.7 between the first and the last cube of a row.
+
+For 1 GeV protons going through the detector, 99.6 % of the detected light is in the fibers on the track, and a fiber sees 5.9 photoelectrons per MeV deposited in the detector. This is less than the 7.2 of the table because of the quenching of the scintillator, the energy lost in the fibers themselves, and the distance to the SiPM.
 
 The fibers along y are inside the detector but have no SiPM. The paddle detector has two views and 128 channels.
 
@@ -74,7 +88,7 @@ The fibers along y are inside the detector but have no SiPM. The paddle detector
 
 The box is the same, made of acrylic, and is filled with liquid scintillator (LAB with PPO and bis-MSB). The 192 fibers go directly through the liquid. Nothing separates the cells, they are only defined by the positions of the fibers.
 
-There is no reflector, and what keeps the light close to the track is the liquid itself. In the simulation its scattering length is 5 mm and its absorption length 1 m, so a photon changes direction every few mm and moves away slowly from the place where it was produced. The fibers that cross the cells of the track see the most light, but the fibers next to them see light too. For 1 GeV protons going through the liquid, a fiber on the track has about 16 photoelectrons, a fiber next to it 7 and a fiber two cells away 3. More than half of the detected light is in fibers that are not on the track.
+There is no reflector, and what keeps the light close to the track is the liquid itself. In the simulation its scattering length is 5 mm and its absorption length 1 m, so a photon changes direction every few mm and moves away slowly from the place where it was produced. The fibers that cross the cells of the track see the most light, but the fibers next to them see light too. For 1 GeV protons going through the liquid, a fiber on the track has about 19 photoelectrons, a fiber next to it 8 and a fiber two cells away 3. Only 44 % of the detected light is in the fibers on the track.
 
 All three directions are read out, 192 channels.
 
@@ -127,7 +141,7 @@ This sends 100 protons of 1 GeV on the target with the full optical simulation. 
 FAST_MODE=1 ./beamlineSim run_beam.mac
 ```
 
-which takes less than a second. The seeds are set in the macro, so the result is the same every time. With Geant4 11.2.2 the full simulation gives 88 events in `neutron_events.csv` and 11729 detected photons in `optical_hits.csv`, and the fast one 83 events. The two numbers of events are different because the optical photons use random numbers too.
+which takes less than a second. The seeds are set in the macro, so the result is the same every time. With Geant4 11.2.2 the full simulation gives 88 events in `neutron_events.csv` and 18792 detected photons in `optical_hits.csv`, and the fast one 81 events. The two numbers of events are different because the optical photons use random numbers too.
 
 Without argument the program opens the display with the geometry.
 
@@ -143,8 +157,8 @@ The options are environment variables. They are read when the program starts.
 
 | variable | effect |
 |---|---|
-| `FAST_MODE=1` | no optical physics. Only the energy deposits and the truth information are written |
-| `BEAM_FIELD_T` | field at the center of the magnet in tesla. The default is 0.4, and 0 switches the field off |
+| `FAST_MODE=1` | no optical physics. Everything that needs the photons is missing: `optical_hits.csv` is empty and `lqOptPE`, `p1OptPE` are 0 |
+| `BEAM_FIELD_T` | field at the center of the magnet in tesla. The default is 0.4, and 0 switches the field off. The field at the ends is always half of it |
 | `BEAM3_MODE=1` | no target and no magnet, as in the beam_3 runs |
 | `TIMING_MODE=1` | writes `photon_chain.csv` in addition |
 | `VALIDATION_MODE=1` | no beam. Particles start inside the liquid detector, see below |
@@ -152,22 +166,23 @@ The options are environment variables. They are read when the program starts.
 | `LIBRARY_PHOTONS` | photons per point of the library, default 5000 |
 | `LQ_TAU_FAST`, `LQ_TAU_SLOW`, `LQ_FRAC_FAST` | decay times of the liquid in ns and the fraction of the light in the fast one. The default is one decay time of 5 ns |
 | `WLS_TAU` | decay time of the fiber in ns, default 7.1 |
+| `P1_REFLECTIVITY` | reflectivity of the TiO2 layer of the cubes, default 0.90 |
 | `JOB_ID` | added to the names of the output files |
 
-The particle and its energy can be changed in the macro with `/gun/particle` and `/gun/energy`. The start position and the direction of the beam are set by the code for every event, so `/gun/position` and `/gun/direction` have no effect.
+The beam is changed in the macro with the `/gun` commands: `/gun/particle`, `/gun/energy`, `/gun/position` and `/gun/direction`. The particles start from a disc of 5 mm radius around the gun position, perpendicular to the direction. `shoot_liquid.mac` is an example. It shoots protons of 200 MeV directly into the liquid detector.
+
+Use one `/run/beamOn` per job. If a macro has more, the files of the later runs get `_run1`, `_run2` and so on in their names.
 
 ### Many events
 
 The program runs on one core. `scripts/run_parallel.sh` starts several jobs with different seeds. From the top directory
 
 ```
-BEAM3_MODE=1 ./scripts/run_parallel.sh 12 20 runs/beam3
-python3 scripts/make_figures.py runs/beam3 -o figures
+FAST_MODE=1 ./scripts/run_parallel.sh 12 100000 runs/fast
+python3 scripts/make_figures.py runs/fast -o figures
 ```
 
-This example is the beam_3 setup, where the protons go straight through both detectors. It takes about 8 minutes on 12 cores. Job number i writes `neutron_events_i.csv` and the other files with the same number, and `make_figures.py` reads all of them.
-
-`make_figures.py` uses the events with both detectors selected. With the target and the magnet in place they are rare, and in a `FAST_MODE` run there are none, because the reconstruction is not filled.
+This takes a minute and a half on 12 cores and gives about 3700 events with both detectors selected. Job number i writes `neutron_events_i.csv` and the other files with the same number, and `make_figures.py` reads all of them. It uses the events with both detectors selected by the simple reconstruction, which is also filled without the optical physics.
 
 ## Output files
 
@@ -180,14 +195,14 @@ One line per event with an energy deposit in at least one of the two detectors.
 | column | content |
 |---|---|
 | `eventID` | event number |
-| `nNeutrons`, `nGammas`, `nOther` | neutrons, gammas and charged particles entering the liquid, see "Things to know" |
+| `nNeutrons`, `nGammas`, `nOther` | number of neutrons, gammas and charged particles that enter the liquid detector from outside. A particle is counted once |
 | `lqEdep` | energy deposited in the liquid detector |
-| `lqPE` | photoelectrons of the liquid detector from the simple reconstruction |
+| `lqPE` | photoelectrons of the liquid detector from the simple reconstruction, sum of the three views |
 | `lqYZ`, `lqXZ`, `lqXY` | channels over threshold in the three views |
 | `lqVox` | number of voxels |
 | `lqSel` | 1 if the liquid detector is selected |
 | `lqTime` | mean time of the channels over threshold, -1 if there is none |
-| `p1PE`, `p1YZ`, `p1XY`, `p1Vox`, `p1Sel`, `p1Time` | the same for the paddle detector |
+| `p1PE`, `p1YZ`, `p1XY`, `p1Vox`, `p1Sel`, `p1Time` | the same for the paddle detector, with its two views |
 | `dt` | `lqTime - p1Time`, -1 if one of them is missing |
 | `KE_MeV` | kinetic energy from `dt`, -1 if it cannot be computed |
 | `theta_pca`, `theta_reg`, `theta_cen` | track angle in the liquid from three fits, in degrees, -1 without fit |
@@ -197,7 +212,7 @@ One line per event with an energy deposit in at least one of the two detectors.
 | `lq_nProtonAnc`, `lq_nOtherAnc` | how many of them are protons, and how many are something else |
 | `lqOptPE`, `p1OptPE` | photons detected by the SiPMs in the optical simulation |
 
-With `FAST_MODE=1` the columns of the reconstruction and of the optical simulation are 0 or -1.
+With `FAST_MODE=1` the last two columns are 0.
 
 ### step_deposits.csv
 
@@ -256,18 +271,18 @@ A value of -1 means that this step did not happen, for example for a photon that
 
 ## The simple reconstruction
 
-`neutron_events.csv` has a reconstruction that does not use the detected photons. It is made directly from the energy deposits in `EventAction.cc`. It is not filled in a `FAST_MODE` run.
+`neutron_events.csv` has a reconstruction that does not use the detected photons. It is made directly from the energy deposits in `EventAction.cc`, so it is the same with and without `FAST_MODE`.
 
-- Every deposit gives light to the three fibers of its cell, 15 photoelectrons per MeV and fiber in the liquid and 40 in the paddle detector.
+- Every deposit gives light to the fibers of its cell, 15 photoelectrons per MeV and fiber in the liquid and 6 in the paddle detector. These are the numbers of the optical simulation for 1 GeV protons going through the detectors, 14.4 +- 0.2 and 5.9 +- 0.1.
 - A channel is over threshold with at least 5 photoelectrons.
-- A view is used if more than 3 of its channels are over threshold. In the paddle detector the XZ view is never used.
+- A view is used if more than 3 of its channels are over threshold. The paddle detector has no XZ view.
 - A voxel is a cell with a channel over threshold in all the views that are used.
 - A detector is selected with at least 2 views and 3 voxels.
 - The time of a channel is the energy weighted mean time of its deposits. `lqTime` and `p1Time` are the mean over the channels over threshold.
 - `KE_MeV` is the kinetic energy of a proton that needs the time `dt` for the 106 inch between the two detectors.
 - The track angle is the angle to the z axis of the liquid detector frame. A particle along the beam axis has 45 degrees. The three fits are a principal component analysis of the deposits, a straight line fit of x and y against z, and the line between the centers of the two halves of the event.
 
-No light propagation, no SiPM efficiency and no electronics are in these numbers. For the real light use `optical_hits.csv`.
+The light is not spread to the fibers of the neighbour cells and has no fluctuations. For this use `optical_hits.csv`.
 
 ## Photon library
 
@@ -278,14 +293,14 @@ LIBRARY_MODE=LQ ./beamlineSim library_lq.mac
 LIBRARY_MODE=P1 ./beamlineSim library_p1.mac
 ```
 
-Every event is one optical photon with the emission spectrum of the scintillator, starting in a random direction from a point of a grid. The detected photons go to `photon_library_LQ.csv` or `photon_library_P1.csv`, in the format of `optical_hits.csv`. The grid is written to `library_grid_LQ.txt` or `library_grid_P1.txt`.
+Every event is one optical photon starting in a random direction from a point of a grid. Its energy is taken from the emission spectrum of the scintillator in the same way as Geant4 does it for the scintillation light, so the photons of the library have the same energies as the scintillation photons of the full simulation. The detected photons go to `photon_library_LQ.csv` or `photon_library_P1.csv`, in the format of `optical_hits.csv`. The grid is written to `library_grid_LQ.txt` or `library_grid_P1.txt`.
 
-| detector | points per axis | range | step |
-|---|---|---|---|
-| liquid | 21 | -40 to 40 mm | 4 mm |
-| paddle | 5 | -4 to 4 mm | 2 mm |
+| detector | points per axis | range | step | center of the grid |
+|---|---|---|---|---|
+| liquid | 21 | -40 to 40 mm | 4 mm | center of the detector |
+| paddle | 5 | -4 to 4 mm | 2 mm | center of the cube with cell number 4 in x, y and z |
 
-The coordinates are in the frame of the detector. The events go through the grid in order. With n points per axis and N photons per point
+The events go through the grid in order. With n points per axis and N photons per point
 
 ```
 point = eventID / N        (integer division)
@@ -296,7 +311,15 @@ iz = point / (n * n)
 
 and the number of events to run is n^3 times N. The macros have the numbers for N = 5000.
 
-The grid of the paddle detector is around the center of the detector. This is the corner where the 8 central cubes meet, and the points with a coordinate of 0 are in the gap between two cubes.
+In the liquid the photons start exactly at the grid point, and the coordinates are those of the detector frame.
+
+In the paddle detector the cubes are separated from each other, so one cube is enough. The coordinates of the grid are the position inside the cube, counted from the cube center. The fibers of this cube are the channels a = 4, b = 4 of view 0 and of view 2. For a deposit in another cube the channel numbers have to be shifted by the cell numbers of that cube minus 4. A photon does not start exactly at the grid point but at a random place of the scintillator within 1 mm of it in x, y and z. A grid point stands for the scintillator around it, and some of the points are inside a fiber hole, where no light is produced.
+
+The library of one cube does not know how far a cube is from the SiPM. The 5 % per cube from the paddle detector section have to be applied when the library is used: the light of a cube with the cell number i along the fiber is that of the library times exp((i - 4) / 20), with the SiPM on the side of the high numbers.
+
+The library was compared with the full simulation for the 1 GeV protons going through the detector. The number of detected photons of the full simulation divided by the prediction of the library is 0.99 +- 0.01 for the light produced in cubes with the number 4. For all cubes together it is 0.96 without the factor and 1.015 +- 0.009 with it.
+
+Libraries made with an earlier version of this code cannot be used any more. The photon energies were drawn in a different way, and for the paddle detector the grid was around the center of the detector, which is a corner between eight cubes, and the cube surface was different.
 
 ## Particles inside the liquid
 
@@ -305,13 +328,10 @@ With `VALIDATION_MODE=1` there is no beam. Every event is one particle that star
 ## Things to know
 
 - The TiO2 of the cubes is only an optical surface, see the paddle detector above. It has no thickness and no material. Between two cubes there is 0.3 mm of air.
-- Particles behind z = 1.4 m are dropped when they are more than 30 cm away from the beam axis or go backwards, with a direction cosine along z below -0.1. This saves time. The cut is also applied inside the detectors, so a secondary particle going backwards in a detector is lost together with its energy. With `VALIDATION_MODE=1` the particles that start backwards are dropped at the first step and about 40 % of the events are empty.
+- Particles in the air behind z = 1.4 m are dropped when they are more than 30 cm away from the beam axis or go backwards, with a direction cosine along z below -0.1. This saves time. Inside the two detectors every particle is followed.
 - Optical photons are dropped when they enter the wall of a box, the air around a detector or any other volume outside the detectors. Light inside a fiber is followed through the wall up to the SiPM.
-- `nNeutrons`, `nGammas` and `nOther` count the steps that start on a volume boundary inside the liquid detector. Zero means that no such particle entered. A particle that crosses fibers is counted several times, so the value is not the number of particles. Use `lq_nContrib` for that.
-- `lqPE` and `p1PE` are summed over the three fiber directions. For the paddle detector this includes the fibers along y, which are not read out.
-- The light yields of the simple reconstruction are fixed numbers and are not taken from the optical simulation. For 1 GeV protons going through the detectors the optical simulation gives about 16 photoelectrons per MeV and view in the liquid and about 4 in the paddle detector.
-- `BEAM_FIELD_T` changes the field at the center of the magnet. The 0.2 T at the two ends are fixed in `BeamlineField.cc`.
-- The SiPM has no dark noise, no crosstalk and no afterpulses, and there is no simulation of the electronics. The photon is counted when it arrives.
+- The light yield of the paddle detector depends on the reflectivity of the cubes. The constant of 6 photoelectrons per MeV in the simple reconstruction belongs to the default reflectivity. If `P1_REFLECTIVITY` is changed, the constant in `EventAction.hh` has to be changed too.
+- The SiPM has no dark noise, no crosstalk and no afterpulses, and there is no simulation of the electronics. Every photon that arrives at the SiPM is counted with the detection efficiency.
 - In the display macro x is the up direction. The `DAMSA_beamtest_unpack` and `DAMSA_beamtest_cosmics` repositories call the vertical axis y.
 
 ## Files
@@ -327,7 +347,7 @@ src/EventAction.cc              simple reconstruction and event output
 src/RunAction.cc                output files
 src/Config.hh                   reading of the environment variables
 src/ScintSpectra.hh             emission spectra of the scintillators
-macros/                         run_beam, vis, check_overlaps, library_lq, library_p1
+macros/                         run_beam, shoot_liquid, vis, check_overlaps, library_lq, library_p1
 scripts/run_parallel.sh         several jobs with different seeds
 scripts/make_figures.py         plots from the neutron_events files
 ```

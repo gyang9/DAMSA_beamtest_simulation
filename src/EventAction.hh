@@ -9,8 +9,10 @@
 
 #include <cmath>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
+class G4ParticleDefinition;
 class G4Track;
 
 // Collects what SteppingAction finds in the two detectors and writes the
@@ -32,10 +34,9 @@ public:
     void AddLiquidDeposit(const Deposit& d)  { fLiquidDeposits.push_back(d); }
     void AddPaddle1Deposit(const Deposit& d) { fPaddle1Deposits.push_back(d); }
 
-    // --- particles entering the liquid ---
-    void AddNeutronEntry() { fNNeutrons++; }
-    void AddGammaEntry()   { fNGammas++; }
-    void AddOtherEntry()   { fNOther++; }
+    // --- particles entering the liquid from outside ---
+    // Neutrons, gammas and charged particles are counted, each track once.
+    void AddLiquidEntry(G4int trackID, const G4ParticleDefinition* particle);
 
     // Every track in the liquid is assigned to the particle that brought its
     // energy in, its "ancestor". This is the track itself if it enters from
@@ -114,7 +115,7 @@ private:
     struct DetectorResult {
         G4int nhit[3];        // channels over threshold in YZ, XZ, XY
         G4int nVoxels;
-        G4double totalPE;
+        G4double totalPE;     // sum of the views that are read out
         G4double chanTime;    // mean time of the channels over threshold
         G4bool selected;
     };
@@ -135,14 +136,18 @@ private:
     std::vector<OpticalHit> fLiquidHits, fPaddle1Hits;
     std::unordered_map<const G4Track*, PhotonRecord> fPhotonChains;
 
+    std::unordered_set<G4int> fEnteredLiquid;                 // tracks counted
     std::unordered_map<G4int, G4int> fLiquidAncestor;         // track -> ancestor
     std::unordered_map<G4int, G4int> fLiquidAncestorPDG;      // ancestor -> PDG
     std::unordered_map<G4int, G4double> fLiquidAncestorEdep;  // ancestor -> MeV
 
-    // parameters of the simple reconstruction
-    static constexpr G4double kPEThreshold   = 5.0;    // per channel
-    static constexpr G4double kLiquidPEperMeV  = 15.0; // per view
-    static constexpr G4double kPaddle1PEperMeV = 40.0;
+    // Parameters of the simple reconstruction. The photoelectrons per MeV
+    // and view are what the optical simulation gives for 1 GeV protons going
+    // through the detectors, 14.4 +- 0.2 in the liquid and 5.9 +- 0.1 in the
+    // cubes with the default reflectivity of 0.90.
+    static constexpr G4double kPEThreshold     = 5.0;   // per channel
+    static constexpr G4double kLiquidPEperMeV  = 15.0;
+    static constexpr G4double kPaddle1PEperMeV = 6.0;
     static constexpr G4double kProtonMass = 938.272;   // MeV
     static constexpr G4double kC_mm_ns    = 299.792;
 };

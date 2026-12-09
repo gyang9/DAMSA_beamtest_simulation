@@ -2,6 +2,9 @@
 #include "RunAction.hh"
 
 #include "G4Event.hh"
+#include "G4Gamma.hh"
+#include "G4Neutron.hh"
+#include "G4ParticleDefinition.hh"
 #include "G4RunManager.hh"
 
 #include <algorithm>
@@ -28,6 +31,7 @@ void EventAction::BeginOfEventAction(const G4Event* event)
     fLiquidHits.clear();
     fPaddle1Hits.clear();
     fPhotonChains.clear();
+    fEnteredLiquid.clear();
     fLiquidAncestor.clear();
     fLiquidAncestorPDG.clear();
     fLiquidAncestorEdep.clear();
@@ -57,6 +61,15 @@ void EventAction::WriteChain(G4bool isP1, const OpticalHit& hit,
     const PhotonRecord& r = it->second;
     out << r.type << "," << r.depT << "," << r.emitT << "," << r.wlsAbsT
         << "," << r.wlsEmitT << "," << r.pathLen << "," << (int)r.nWls << "\n";
+}
+
+void EventAction::AddLiquidEntry(G4int trackID,
+                                 const G4ParticleDefinition* particle)
+{
+    if (!fEnteredLiquid.insert(trackID).second) return;
+    if (particle == G4Neutron::Definition())    fNNeutrons++;
+    else if (particle == G4Gamma::Definition()) fNGammas++;
+    else if (particle->GetPDGCharge() != 0.)    fNOther++;
 }
 
 void EventAction::RegisterLiquidTrack(G4int trackID, G4int parentID, G4int pdg,
@@ -90,7 +103,8 @@ void EventAction::AddLiquidAncestorEdep(G4int trackID, G4double edep)
 // pePerMeV on each. A channel is hit if it has at least kPEThreshold. A view
 // is used if it has more than 3 hit channels, and the views used are
 // combined into voxels. The detector is selected with at least 2 views and
-// 3 voxels. The view along y only counts if it is read out.
+// 3 voxels. With 2 readout views the fibers along y are not read out: their
+// view is not used and their light is not in the total.
 EventAction::DetectorResult
 EventAction::Reconstruct(const std::vector<Deposit>& deposits,
                          G4double pePerMeV, G4int nReadoutViews) const
@@ -115,7 +129,7 @@ EventAction::Reconstruct(const std::vector<Deposit>& deposits,
         peX[iy][iz] += pe; ewX[iy][iz] += d.edep; etX[iy][iz] += d.t * d.edep;
         peY[ix][iz] += pe; ewY[ix][iz] += d.edep; etY[ix][iz] += d.t * d.edep;
         peZ[ix][iy] += pe; ewZ[ix][iy] += d.edep; etZ[ix][iy] += d.t * d.edep;
-        r.totalPE += pe * 3;
+        r.totalPE += pe * nReadoutViews;
     }
 
     const G4bool readY = (nReadoutViews >= 3);
@@ -298,31 +312,23 @@ void EventAction::EndOfEventAction(const G4Event*)
     G4double lqEdep = 0.;
     for (const auto& d : fLiquidDeposits) lqEdep += d.edep;
 
-    // In fast mode only the truth is written, the columns of the
-    // reconstruction keep their empty values.
-    DetectorResult lq{}, p1{};
-    lq.chanTime = p1.chanTime = -1.;
+    const DetectorResult lq = Reconstruct(fLiquidDeposits,  kLiquidPEperMeV,  3);
+    const DetectorResult p1 = Reconstruct(fPaddle1Deposits, kPaddle1PEperMeV, 2);
+
+    // kinetic energy from the time of flight between the two detectors,
+    // with the proton mass
     G4double dt = -1., KE = -1.;
-    G4double thetaPCA = -1., thetaReg = -1., thetaCen = -1.;
-
-    if (!run->IsFastMode()) {
-        lq = Reconstruct(fLiquidDeposits,  kLiquidPEperMeV,  3);
-        p1 = Reconstruct(fPaddle1Deposits, kPaddle1PEperMeV, 2);
-
-        // kinetic energy from the time of flight between the two detectors,
-        // with the proton mass
-        if (lq.chanTime > 0. && p1.chanTime > 0.)
-            dt = lq.chanTime - p1.chanTime;
-        if (dt > 0.1) {
-            const G4double beta = kFlightPath / (dt * kC_mm_ns);
-            if (beta > 0. && beta < 1.)
-                KE = kProtonMass * (1. / std::sqrt(1. - beta * beta) - 1.);
-        }
-
-        thetaPCA = ThetaPCA(fLiquidDeposits);
-        thetaReg = ThetaRegression(fLiquidDeposits);
-        thetaCen = ThetaCentroid(fLiquidDeposits);
+    if (lq.chanTime > 0. && p1.chanTime > 0.)
+        dt = lq.chanTime - p1.chanTime;
+    if (dt > 0.1) {
+        const G4double beta = kFlightPath / (dt * kC_mm_ns);
+        if (beta > 0. && beta < 1.)
+            KE = kProtonMass * (1. / std::sqrt(1. - beta * beta) - 1.);
     }
+
+    const G4double thetaPCA = ThetaPCA(fLiquidDeposits);
+    const G4double thetaReg = ThetaRegression(fLiquidDeposits);
+    const G4double thetaCen = ThetaCentroid(fLiquidDeposits);
 
     auto& out = run->EventFile();
     out << fEventID << ","

@@ -31,7 +31,7 @@ private:
     config::Library fLibrary = config::Library::none;
     G4bool fValidation = false;
 
-    geom::LibraryGrid fGrid = {0., 0., 0};
+    geom::LibraryGrid fGrid = {0., 0., 0., 0};
     G4int fPhotonsPerPoint = 5000;
     G4double fDetCenterZ = 0.;
 };

@@ -1,0 +1,14 @@
+# Protons shot directly into the liquid detector. The gun is on the beam
+# axis of the detector (y = 20 mm), 14.5 cm in front of its center.
+# The paddle detector is done in the same way from z = 3200 mm.
+
+/run/verbose 0
+/random/setSeeds 12345 67890
+/run/initialize
+
+/gun/particle proton
+/gun/energy 200 MeV
+/gun/position 0 20 5900 mm
+/gun/direction 0 0 1
+
+/run/beamOn 10

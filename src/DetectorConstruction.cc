@@ -9,7 +9,7 @@
 #include "G4ClassicalRK4.hh"
 #include "G4Colour.hh"
 #include "G4FieldManager.hh"
-#include "G4LogicalSkinSurface.hh"
+#include "G4LogicalBorderSurface.hh"
 #include "G4LogicalVolume.hh"
 #include "G4MagIntegratorDriver.hh"
 #include "G4Mag_UsualEqRhs.hh"
@@ -194,8 +194,12 @@ void DetectorConstruction::DefineMaterials()
         fPolycarbonate->SetMaterialPropertiesTable(mpt);
     }
 
-    // SiPM. The index is 1 so that no photon is reflected at the surface.
-    // All losses are in the detection efficiency, see SteppingAction.
+    // SiPM. It only needs an index to let the photons arrive. Every photon
+    // that reaches its face is counted with the detection efficiency and
+    // stopped in SteppingAction. This includes the photons that Geant4
+    // reflects at the face: they make a step of zero length in the SiPM
+    // before they go back. So nothing is lost by reflection here, all
+    // losses are in the detection efficiency.
     {
         auto mpt = new G4MaterialPropertiesTable();
         mpt->AddProperty("RINDEX", kPhotonE, Flat(1.0));
@@ -273,8 +277,9 @@ DetectorConstruction::DetectorBox DetectorConstruction::PlaceDetectorBox(
     auto innerSolid = new G4Box(prefix + "_Inner", kDetInnerHalf,
                                 kDetInnerHalf, kDetInnerHalf);
     box.inner = new G4LogicalVolume(innerSolid, filling, prefix + "_Inner");
-    new G4PVPlacement(nullptr, {}, box.inner, prefix + "_Inner",
-                      box.container, false, 0, true);
+    box.innerPhys = new G4PVPlacement(nullptr, {}, box.inner,
+                                      prefix + "_Inner", box.container,
+                                      false, 0, true);
 
     return box;
 }
@@ -315,15 +320,30 @@ G4LogicalVolume* DetectorConstruction::MakeFiber(const G4String& name,
 //
 // With readoutY false the fibers along y end at the outside of the box and
 // have no SiPM.
+//
+// With inAirHoles true the piece in the inner volume is inside a tube of air
+// with the radius of the holes of the cubes. The air of the holes is then a
+// volume of its own, different from the air between the cubes, and the two
+// kinds of cube surface can be told apart, see ConstructPaddle1.
 void DetectorConstruction::PlaceFibers(const DetectorBox& box,
                                        const G4String& prefix,
-                                       G4bool readoutY)
+                                       G4bool readoutY, G4bool inAirHoles)
 {
     const G4double wallHalf = 0.5 * kWallThick;
 
     auto fiberInner = MakeFiber(prefix + "_fI", kDetInnerHalf);
     auto fiberWall  = MakeFiber(prefix + "_fW", wallHalf);
     auto fiberStub  = MakeFiber(prefix + "_fS", kStubHalfLen);
+
+    if (inAirHoles) {
+        auto holeSolid = new G4Tubs(prefix + "_Hole", 0., kHoleRadius,
+                                    kDetInnerHalf, 0., 360.*deg);
+        auto holeLog = new G4LogicalVolume(holeSolid, fAir, prefix + "_Hole");
+        holeLog->SetVisAttributes(G4VisAttributes::GetInvisible());
+        new G4PVPlacement(nullptr, {}, fiberInner, prefix + "_fI", holeLog,
+                          false, 0, false);
+        fiberInner = holeLog;
+    }
 
     auto sipmSolid = new G4Tubs(prefix + "_SiPM", 0., kSiPMRadius, kSiPMHalfT,
                                 0., 360.*deg);
@@ -385,6 +405,14 @@ void DetectorConstruction::PlaceFibers(const DetectorBox& box,
 
 // Cube detector (paddle 1): 8 x 8 x 8 scintillator cubes in a polycarbonate
 // box. Only the fibers along x and z are read out.
+//
+// The cubes have a white TiO2 layer on their six faces. The layer has no
+// volume here. It is an optical surface between a cube and the air around
+// the cubes: a photon arriving there is reflected in a random direction
+// (Lambert) with the probability P1_REFLECTIVITY, 0.90 by default, and is
+// absorbed otherwise. Nothing goes through the layer. The walls of the fiber
+// holes have no layer. There the light leaves the cube as at any surface
+// between polystyrene and air, and this is how it gets to the fibers.
 void DetectorConstruction::ConstructPaddle1(G4LogicalVolume* world)
 {
     auto box = PlaceDetectorBox(world, "P1", fPolycarbonate, fAir, kPaddle1Z);
@@ -416,23 +444,24 @@ void DetectorConstruction::ConstructPaddle1(G4LogicalVolume* world)
     cubeLog->SetVisAttributes(
         new G4VisAttributes(G4Colour(0.2, 0.6, 1.0, 0.4)));
 
-    // The TiO2 layer of the cubes has no volume. It is a property of the
-    // cube surface, the holes included. With this type and finish Geant4
-    // absorbs 10 % of the photons arriving at the surface, and the others
-    // are reflected or refracted as at a rough surface between polystyrene
-    // and air. A "frontpainted" finish would reflect all of them, but then
-    // no light could go from the cube into the holes and the fibers.
+    const G4double reflectivity = config::Number("P1_REFLECTIVITY", 0.90);
+    if (reflectivity < 0. || reflectivity > 1.) {
+        G4Exception("DetectorConstruction::ConstructPaddle1", "Paddle001",
+                    FatalException, "P1_REFLECTIVITY has to be between 0 and 1");
+    }
+    G4cout << "Cube reflector: reflectivity " << reflectivity << G4endl;
+
+    // "frontpainted" means reflection or absorption only, no refraction
     auto tio2 = new G4OpticalSurface("TiO2Surface");
     tio2->SetType(dielectric_dielectric);
-    tio2->SetFinish(ground);
+    tio2->SetFinish(groundfrontpainted);
     tio2->SetModel(unified);
-    tio2->SetSigmaAlpha(0.1);
     {
         auto mpt = new G4MaterialPropertiesTable();
-        mpt->AddProperty("REFLECTIVITY", {1.77*eV, 3.54*eV}, {0.90, 0.90});
+        mpt->AddProperty("REFLECTIVITY", {1.77*eV, 3.54*eV},
+                         {reflectivity, reflectivity});
         tio2->SetMaterialPropertiesTable(mpt);
     }
-    new G4LogicalSkinSurface("TiO2Skin", cubeLog, tio2);
 
     G4int id = 0;
     for (G4int ix = 0; ix < kNCells; ix++) {
@@ -443,13 +472,23 @@ void DetectorConstruction::ConstructPaddle1(G4LogicalVolume* world)
                 const G4double zc = (iz - 0.5*(kNCells - 1)) * kCellPitch;
                 std::ostringstream ss;
                 ss << "P1_Cube_" << ix << "_" << iy << "_" << iz;
-                new G4PVPlacement(nullptr, G4ThreeVector(xc, yc, zc), cubeLog,
-                                  ss.str(), box.inner, false, id++, false);
+                auto cube = new G4PVPlacement(nullptr,
+                                              G4ThreeVector(xc, yc, zc),
+                                              cubeLog, ss.str(), box.inner,
+                                              false, id++, false);
+                // The surface is given for the two directions, from the
+                // cube to the air between the cubes and back. The air in the
+                // holes is another volume (see PlaceFibers) and has no
+                // surface.
+                new G4LogicalBorderSurface("TiO2_out", cube, box.innerPhys,
+                                           tio2);
+                new G4LogicalBorderSurface("TiO2_in", box.innerPhys, cube,
+                                           tio2);
             }
         }
     }
 
-    PlaceFibers(box, "P1", false);
+    PlaceFibers(box, "P1", false, true);
 }
 
 // Liquid detector: the same box in acrylic, filled with liquid scintillator.
@@ -462,7 +501,7 @@ void DetectorConstruction::ConstructLiquid(G4LogicalVolume* world)
     box.inner->SetVisAttributes(
         new G4VisAttributes(G4Colour(0.3, 0.7, 1.0, 0.3)));
 
-    PlaceFibers(box, "LQ", true);
+    PlaceFibers(box, "LQ", true, false);
 }
 
 G4VPhysicalVolume* DetectorConstruction::Construct()

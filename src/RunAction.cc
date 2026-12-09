@@ -7,15 +7,18 @@
 
 #include <string>
 
-void RunAction::BeginOfRunAction(const G4Run*)
+void RunAction::BeginOfRunAction(const G4Run* run)
 {
     fFastMode   = config::Flag("FAST_MODE");
     fTimingMode = config::Flag("TIMING_MODE");
     const config::Library library = config::LibraryMode();
 
-    // JOB_ID goes into the file names, for jobs running in the same directory
+    // JOB_ID goes into the file names, for jobs running in the same
+    // directory. A macro with several /run/beamOn gives one set of files per
+    // run, the runs after the first one are numbered.
     const std::string job = config::Text("JOB_ID");
-    const std::string suffix = job.empty() ? "" : "_" + job;
+    std::string suffix = job.empty() ? "" : "_" + job;
+    if (run->GetRunID() > 0) suffix += "_run" + std::to_string(run->GetRunID());
 
     // one line per event with a deposit in one of the detectors
     std::string name = "neutron_events" + suffix + ".csv";

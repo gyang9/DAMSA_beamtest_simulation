@@ -5,7 +5,7 @@
 
 // Field of the sweeping magnet. It points along x and is only there inside
 // the bore. Along the magnet it falls linearly from the peak value at the
-// center to 0.2 T at the two ends.
+// center to half of it at the two ends.
 
 class BeamlineField : public G4MagneticField {
 public:

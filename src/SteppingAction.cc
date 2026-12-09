@@ -2,8 +2,6 @@
 #include "EventAction.hh"
 #include "Geometry.hh"
 
-#include "G4Gamma.hh"
-#include "G4Neutron.hh"
 #include "G4OpticalPhoton.hh"
 #include "G4Step.hh"
 #include "G4SystemOfUnits.hh"
@@ -46,8 +44,9 @@ G4double SiPMEfficiency(G4double energy)
 }
 
 // How many levels above the current volume the logical volume `name` is,
-// 0 for the volume itself, -1 if the step is not inside it. The fiber core
-// in a detector is 3 levels below the inner volume, so 5 levels are enough.
+// 0 for the volume itself, -1 if the step is not inside it. The deepest
+// volume is the fiber core of the cube detector, 4 levels below the inner
+// volume (hole, two claddings, core), so 5 levels are enough.
 G4int LevelsBelow(const G4TouchableHandle& touch, const G4String& name)
 {
     const G4int depth = touch->GetHistoryDepth();
@@ -162,10 +161,11 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
         return;
     }
 
-    // To save time, particles downstream of the magnet are dropped when they
-    // are more than 30 cm from the beam axis or go backwards.
+    // To save time, particles in the air downstream of the magnet are
+    // dropped when they are more than 30 cm from the beam axis or go
+    // backwards. Inside the detectors every particle is followed.
     const G4ThreeVector pos = prePoint->GetPosition();
-    if (pos.z() > 1400.*mm) {
+    if (volumeName == "World" && pos.z() > 1400.*mm) {
         const G4double rho = std::sqrt(pos.x()*pos.x() + pos.y()*pos.y());
         if (rho > 300.*mm || track->GetMomentumDirection().z() < -0.1) {
             track->SetTrackStatus(fStopAndKill);
@@ -192,14 +192,22 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
 
     // liquid detector
     const G4int levelLQ = LevelsBelow(touch, "LQ_Inner");
-    if (levelLQ >= 0) {
+    if (levelLQ < 0) {
+        // a step from outside that ends on the liquid or on a fiber in it
+        auto postPoint = step->GetPostStepPoint();
+        if (postPoint->GetStepStatus() == fGeomBoundary
+            && postPoint->GetPhysicalVolume()
+            && LevelsBelow(postPoint->GetTouchableHandle(), "LQ_Inner") >= 0)
+            fEventAction->AddLiquidEntry(track->GetTrackID(),
+                                         track->GetParticleDefinition());
+    } else {
         RegisterNewPhotons(step, fEventAction, 'L');
 
         const G4int trackID = track->GetTrackID();
         const G4bool entering = (prePoint->GetStepStatus() == fGeomBoundary);
-        auto particle = track->GetParticleDefinition();
-        fEventAction->RegisterLiquidTrack(trackID, track->GetParentID(),
-                                          particle->GetPDGEncoding(), entering);
+        fEventAction->RegisterLiquidTrack(
+            trackID, track->GetParentID(),
+            track->GetParticleDefinition()->GetPDGEncoding(), entering);
 
         if (edep > 0.) {
             const G4int ancestorID = fEventAction->LiquidAncestorID(trackID);
@@ -209,15 +217,6 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
                 {edep, niel, p.x(), p.y(), p.z(), time, stepLength,
                  ancestorID, ancestorPDG});
             fEventAction->AddLiquidAncestorEdep(trackID, edep);
-        }
-
-        if (entering) {
-            if (particle == G4Neutron::Definition())
-                fEventAction->AddNeutronEntry();
-            else if (particle == G4Gamma::Definition())
-                fEventAction->AddGammaEntry();
-            else if (particle->GetPDGCharge() != 0.)
-                fEventAction->AddOtherEntry();
         }
     }
 }

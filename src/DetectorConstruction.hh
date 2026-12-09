@@ -20,6 +20,7 @@ private:
         G4LogicalVolume* envelope;
         G4LogicalVolume* container;
         G4LogicalVolume* inner;
+        G4VPhysicalVolume* innerPhys;
     };
 
     void DefineMaterials();
@@ -32,7 +33,7 @@ private:
                                  G4double zCenter);
     G4LogicalVolume* MakeFiber(const G4String& name, G4double halfLength);
     void PlaceFibers(const DetectorBox& box, const G4String& prefix,
-                     G4bool readoutY);
+                     G4bool readoutY, G4bool inAirHoles);
 
     G4Material* fAir = nullptr;
     G4Material* fBeryllium = nullptr;
